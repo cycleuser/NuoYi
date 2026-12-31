@@ -19,11 +19,13 @@ def apply():
     """Apply all compatibility patches."""
     _patch_onnx()
     _patch_pytorch_utils()
-    _patch_tokenization_utils()
     _patch_rope()
     _patch_tied_weights()
     _patch_surya_tie_weights()
     _patch_encoder_meta()
+    # Imports above can cause Transformers 5.x to replace this lazy module.
+    # Add the removed helpers after those imports so Surya can resolve them.
+    _patch_tokenization_utils()
 
 
 # Patch 0: Fake transformers.onnx (removed in 5.x) + Nougat PretrainedConfig fix

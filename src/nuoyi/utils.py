@@ -50,6 +50,7 @@ SUPPORTED_DEVICES = ["auto", "cpu", "cuda", "rocm", "directml", "mps", "mlx", "v
 SUPPORTED_ENGINES = [
     "auto",
     "marker",
+    "got-ocr",
     "mineru",
     "docling",
     "pymupdf",

@@ -5,6 +5,7 @@ Supported PDF engines:
 
 Local (free, offline):
 - marker: Best quality, OCR, ~3GB models, GPU recommended
+- got-ocr: GOT-OCR 2.0 visual OCR via Transformers, ~1.1GB weights
 - mineru: Excellent for Chinese, OCR, ~1.5GB models, GPU optional
 - docling: Balanced quality, ~1.5GB models, GPU optional
 - pymupdf: Fastest, no GPU, digital PDFs only
@@ -81,6 +82,19 @@ setup_memory_optimization()
 if is_rocm_available():
     _setup_rocm_env()
 
+# Marker/Surya versions used by NuoYi still import APIs removed in Transformers 5.
+try:
+    import transformers
+
+    _transformers_major = int(transformers.__version__.split(".", 1)[0])
+except (ImportError, ValueError):
+    _transformers_major = 0
+
+if _transformers_major >= 5:
+    from .compat import apply as _apply_transformers_compat  # noqa: E402
+
+    _apply_transformers_compat()
+
 import fitz  # noqa: E402
 from marker.config.parser import ConfigParser  # noqa: E402
 from marker.converters.pdf import PdfConverter  # noqa: E402
@@ -90,6 +104,7 @@ from marker.output import text_from_rendered  # noqa: E402
 SUPPORTED_ENGINES = [
     "auto",
     "marker",
+    "got-ocr",
     "mineru",
     "docling",
     "pymupdf",
@@ -112,6 +127,13 @@ ENGINE_INFO = {
         "ocr": True,
         "notes": "Best quality, supports AMD via DirectML/ROCm",
         "amd_support": True,
+    },
+    "got-ocr": {
+        "type": "local",
+        "gpu": "optional",
+        "models": "~1.1GB",
+        "ocr": True,
+        "notes": "GOT-OCR 2.0 visual OCR; CPU/CUDA/ROCm/MPS",
     },
     "mineru": {
         "type": "local",
@@ -1492,11 +1514,12 @@ def get_converter(
     """Get PDF converter by engine name.
 
     Args:
-        engine: Engine name (auto, marker, docling, pymupdf, pdfplumber, llamaparse, mathpix, mineru-cloud, doc2x)
-        force_ocr: Force OCR (marker only)
-        page_range: Page range (marker only)
+        engine: Engine name (auto, marker, got-ocr, docling, pymupdf, pdfplumber,
+            llamaparse, mathpix, mineru-cloud, doc2x)
+        force_ocr: Force OCR (marker only; got-ocr always performs visual OCR)
+        page_range: Page range (marker and got-ocr)
         langs: Languages for OCR
-        device: GPU device (marker/docling)
+        device: Compute device (marker/docling/got-ocr)
             - auto: Auto-detect best device
             - cuda: NVIDIA GPU
             - rocm: AMD GPU on Linux
@@ -1583,6 +1606,16 @@ def get_converter(
                 low_vram=low_vram,
             )
 
+    if selected == "got-ocr":
+        if GOTOCRConverter.is_available():
+            print("[Converter] Using GOT-OCR 2.0 (Transformers, local)")
+            return GOTOCRConverter(device=device, page_range=page_range)
+        raise ImportError(
+            "GOT-OCR requires Transformers with GOT-OCR 2.0 support.\n"
+            "Install it with: pip install 'nuoyi[got-ocr]'\n"
+            "The model weights are downloaded from Hugging Face on first use."
+        )
+
     if selected == "mineru-cloud":
         if MinerUCloudConverter.is_available() or api_key:
             print("[Converter] Using MinerU Cloud (online, excellent for Chinese)")
@@ -1626,6 +1659,7 @@ def get_converter(
     raise ImportError(
         "No PDF converter available. Install one of:\n"
         "  pip install marker-pdf         # Best quality, GPU\n"
+        "  pip install 'nuoyi[got-ocr]'  # GOT-OCR 2.0 visual OCR\n"
         "  pip install magic-pdf[full]    # MinerU, Chinese docs\n"
         "  pip install docling            # Balanced, ~1.5GB\n"
         "  pip install pymupdf4llm        # Fastest, no GPU\n"
@@ -1651,6 +1685,8 @@ def list_available_engines() -> dict[str, dict]:
         available = False
         if name == "marker":
             available = MarkerPDFConverter.is_available()
+        elif name == "got-ocr":
+            available = GOTOCRConverter.is_available()
         elif name == "mineru":
             available = MinerUConverter.is_available()
         elif name == "docling":
@@ -1706,6 +1742,7 @@ def print_engines_info():
 
     print("\nInstall commands:")
     print("  pip install marker-pdf         # Best quality")
+    print("  pip install 'nuoyi[got-ocr]'  # GOT-OCR 2.0 visual OCR")
     print("  pip install magic-pdf[full]    # MinerU (Chinese docs)")
     print("  pip install docling            # Balanced")
     print("  pip install pymupdf4llm        # Fastest")
@@ -1945,6 +1982,230 @@ class EasyOCRConverter:
         try:
             import easyocr
             return True
+        except ImportError:
+            return False
+
+
+class GOTOCRConverter:
+    """GOT-OCR 2.0 visual OCR for PDF pages.
+
+    Type: Local, free, offline after model download
+    GPU: Optional (PyTorch CUDA/ROCm or Apple MPS)
+    OCR: Yes; formats OCR output when requested
+    Model: stepfun-ai/GOT-OCR-2.0-hf (~1.1GB)
+    Install: pip install "nuoyi[got-ocr]"
+
+    This engine rasterizes PDF pages with PyMuPDF and recognizes each page with
+    the Hugging Face Transformers implementation. It is an OCR engine, not a
+    full layout-analysis pipeline like Marker.
+    """
+
+    DEFAULT_MODEL = "stepfun-ai/GOT-OCR-2.0-hf"
+
+    def __init__(
+        self,
+        device: str = "auto",
+        page_range: str | None = None,
+        *,
+        model_name: str = DEFAULT_MODEL,
+        dpi: int = 200,
+        formatted: bool = True,
+        crop_to_patches: bool = False,
+        max_patches: int = 3,
+        max_new_tokens: int = 4096,
+    ):
+        if dpi < 1:
+            raise ValueError("dpi must be a positive integer")
+        if max_patches < 1:
+            raise ValueError("max_patches must be a positive integer")
+        if max_new_tokens < 1:
+            raise ValueError("max_new_tokens must be a positive integer")
+
+        self.device = self._resolve_device(device)
+        self.page_range = page_range
+        self.model_name = model_name
+        self.dpi = dpi
+        self.formatted = formatted
+        self.crop_to_patches = crop_to_patches
+        self.max_patches = max_patches
+        self.max_new_tokens = max_new_tokens
+        self._model = None
+        self._processor = None
+
+    @staticmethod
+    def _resolve_device(device: str) -> str:
+        """Resolve supported PyTorch devices without selecting MLX/OpenVINO."""
+        import torch
+
+        if device == "auto":
+            if torch.cuda.is_available():
+                return "cuda"
+            mps = getattr(getattr(torch, "backends", None), "mps", None)
+            if mps is not None and mps.is_available():
+                return "mps"
+            return "cpu"
+
+        if device == "rocm":
+            if not is_rocm_available():
+                raise ValueError("GOT-OCR requested ROCm, but a ROCm PyTorch runtime is unavailable")
+            return "cuda"
+        if device == "cuda":
+            if not torch.cuda.is_available():
+                raise ValueError("GOT-OCR requested CUDA, but CUDA is unavailable")
+            return "cuda"
+        if device == "mps":
+            mps = getattr(getattr(torch, "backends", None), "mps", None)
+            if mps is None or not mps.is_available():
+                raise ValueError("GOT-OCR requested MPS, but Apple MPS is unavailable")
+            return "mps"
+        if device == "cpu":
+            return "cpu"
+
+        raise ValueError(
+            f"GOT-OCR does not support device {device!r}. "
+            "Choose auto, cpu, cuda, rocm, or mps."
+        )
+
+    def _load(self) -> None:
+        """Load the processor and model on first conversion."""
+        if self._model is not None and self._processor is not None:
+            return
+
+        try:
+            import torch
+            import transformers
+            from transformers import AutoModelForImageTextToText, AutoProcessor
+        except ImportError as exc:
+            raise ImportError(
+                "GOT-OCR requires Transformers with GOT-OCR 2.0 support. "
+                "Install it with: pip install 'nuoyi[got-ocr]'"
+            ) from exc
+
+        version_parts = transformers.__version__.split(".")
+        version = (int(version_parts[0]), int(version_parts[1]))
+        dtype_key = "dtype" if version >= (4, 56) else "torch_dtype"
+        print(f"[GOT-OCR] Loading {self.model_name} on {self.device.upper()}...")
+        dtype = torch.float16 if self.device in ("cuda", "mps") else torch.float32
+        model = AutoModelForImageTextToText.from_pretrained(
+            self.model_name,
+            **{dtype_key: dtype},
+        ).to(self.device)
+        processor = AutoProcessor.from_pretrained(self.model_name, use_fast=True)
+        model.eval()
+        self._model = model
+        self._processor = processor
+        print("[GOT-OCR] Model loaded.")
+
+    @staticmethod
+    def _parse_page_range(page_range: str | None, page_count: int) -> list[int]:
+        """Return zero-based page indices; range endpoints are inclusive."""
+        if not page_range or not page_range.strip():
+            return list(range(page_count))
+
+        indices: set[int] = set()
+        for item in page_range.split(","):
+            item = item.strip()
+            if not item:
+                raise ValueError(f"Invalid page range: {page_range!r}")
+
+            try:
+                if "-" in item:
+                    start_text, end_text = item.split("-", 1)
+                    start = int(start_text)
+                    end = int(end_text)
+                    if start > end:
+                        raise ValueError
+                    current = range(start, end + 1)
+                else:
+                    current = (int(item),)
+            except ValueError as exc:
+                raise ValueError(f"Invalid page range: {page_range!r}") from exc
+
+            for index in current:
+                if index < 0 or index >= page_count:
+                    raise ValueError(
+                        f"Page index {index} is outside the PDF page range 0-{page_count - 1}"
+                    )
+                indices.add(index)
+
+        return sorted(indices)
+
+    def _ocr_image(self, image) -> str:
+        """Run GOT-OCR on one PIL image and return the decoded text."""
+        self._load()
+        import torch
+
+        processor_options = {
+            "return_tensors": "pt",
+            "format": self.formatted,
+        }
+        if self.crop_to_patches:
+            processor_options.update(
+                {
+                    "crop_to_patches": True,
+                    "max_patches": self.max_patches,
+                }
+            )
+
+        inputs = self._processor(image, **processor_options).to(self.device)
+        for key, value in inputs.items():
+            if torch.is_tensor(value) and value.is_floating_point():
+                inputs[key] = value.to(dtype=self._model.dtype)
+        prompt_length = inputs["input_ids"].shape[1]
+        with torch.inference_mode():
+            generated_ids = self._model.generate(
+                **inputs,
+                do_sample=False,
+                tokenizer=self._processor.tokenizer,
+                stop_strings="<|im_end|>",
+                max_new_tokens=self.max_new_tokens,
+            )
+
+        return self._processor.decode(
+            generated_ids[0, prompt_length:],
+            skip_special_tokens=True,
+        ).strip()
+
+    def convert_file(self, pdf_path: str | Path) -> tuple[str, dict]:
+        """Rasterize and OCR selected PDF pages, returning Markdown-compatible text."""
+        from PIL import Image
+
+        document = fitz.open(str(pdf_path))
+        page_texts = []
+        try:
+            page_indices = self._parse_page_range(self.page_range, len(document))
+            if page_indices:
+                self._load()
+            for page_index in page_indices:
+                pixmap = document.load_page(page_index).get_pixmap(dpi=self.dpi, alpha=False)
+                image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+                text = self._ocr_image(image)
+                if text:
+                    page_texts.append(text)
+        finally:
+            document.close()
+
+        return clean_markdown("\n\n".join(page_texts)), {}
+
+    def cleanup(self) -> None:
+        """Release model memory, for use by NuoYi's converter cache cleanup."""
+        import gc
+
+        self._processor = None
+        self._model = None
+        gc.collect()
+        clear_gpu_memory()
+
+    @staticmethod
+    def is_available() -> bool:
+        try:
+            import torch
+            from transformers import AutoModelForImageTextToText, AutoProcessor
+
+            return all(
+                item is not None
+                for item in (torch, AutoModelForImageTextToText, AutoProcessor)
+            )
         except ImportError:
             return False
 

@@ -5,6 +5,7 @@ Supported PDF engines:
 
 Local (free, offline):
 - marker: Best quality, OCR, GPU recommended, ~3GB models
+- got-ocr: GOT-OCR 2.0 visual OCR, Transformers, ~1.1GB weights
 - mineru: Excellent for Chinese, OCR, GPU optional, ~1.5GB
 - docling: Balanced quality, OCR, GPU optional, ~1.5GB
 - pymupdf: Fastest, no GPU, no OCR
@@ -203,6 +204,7 @@ DEVICE_DESCRIPTIONS = {
 
 ENGINE_DESCRIPTIONS = {
     "marker": "Best quality, OCR, GPU recommended (~3GB) [AMD: DirectML/ROCm]",
+    "got-ocr": "GOT-OCR 2.0 visual OCR, Transformers (~1.1GB)",
     "mineru": "Great for Chinese, OCR, GPU optional (~1.5GB) [AMD: ROCm]",
     "docling": "Balanced, OCR, GPU optional (~1.5GB) [AMD: DirectML/ROCm]",
     "pymupdf": "Fastest, no GPU, no OCR",
@@ -250,6 +252,8 @@ PDF Engines (Local, Free):
   marker     Best quality, OCR, layout detection
              Install: pip install marker-pdf
              AMD Support: DirectML (Windows) / ROCm (Linux RDNA only)
+  got-ocr    GOT-OCR 2.0 visual OCR via Transformers
+             Install: pip install 'nuoyi[got-ocr]'
   mineru     Excellent for Chinese documents
              Install: pip install magic-pdf[full]
   docling    Balanced quality, IBM
@@ -297,7 +301,11 @@ Low VRAM Tips (4-6GB):
 
     parser.add_argument("input", nargs="?", help="Input PDF/DOCX file or directory")
     parser.add_argument("-o", "--output", help="Output file/directory path")
-    parser.add_argument("--force-ocr", action="store_true", help="Force OCR (marker engine)")
+    parser.add_argument(
+        "--force-ocr",
+        action="store_true",
+        help="Force OCR for Marker (GOT-OCR always performs OCR)",
+    )
     parser.add_argument("--page-range", help="Page range, e.g. '0-5,10,15-20'")
     parser.add_argument(
         "--langs", default=DEFAULT_LANGS, help=f"Languages (default: {DEFAULT_LANGS})"
@@ -312,7 +320,7 @@ Low VRAM Tips (4-6GB):
         "--engine",
         default="auto",
         choices=SUPPORTED_ENGINES,
-        help="PDF engine (auto/marker/mineru/docling/pymupdf/pdfplumber/llamaparse/mathpix/mineru-cloud/doc2x)",
+        help="PDF engine (auto/marker/got-ocr/mineru/docling/pymupdf/pdfplumber/llamaparse/mathpix/mineru-cloud/doc2x)",
     )
     parser.add_argument(
         "--max-pages",
@@ -510,6 +518,7 @@ Low VRAM Tips (4-6GB):
 
         print("\nInstall commands:")
         print("  pip install marker-pdf         # Best quality")
+        print("  pip install 'nuoyi[got-ocr]'  # GOT-OCR 2.0 visual OCR")
         print("  pip install magic-pdf[full]    # MinerU (Chinese docs)")
         print("  pip install docling            # Balanced")
         print("  pip install pymupdf4llm        # Fastest")

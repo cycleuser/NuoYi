@@ -18,7 +18,8 @@ TOOLS = [
             "name": "nuoyi_convert_file",
             "description": (
                 "Convert a single PDF or DOCX file to Markdown. Supports "
-                "multiple engines: marker (best quality), mineru (Chinese docs), "
+                "multiple engines: marker (best quality), got-ocr (visual OCR), "
+                "mineru (Chinese docs), "
                 "docling (balanced), pymupdf (fastest), pdfplumber (lightweight), "
                 "llamaparse/mathpix/mineru-cloud/doc2x (cloud, API key required). "
                 "Returns the Markdown text and output path."
@@ -38,7 +39,7 @@ TOOLS = [
                         "type": "string",
                         "enum": SUPPORTED_ENGINES,
                         "description": (
-                            "PDF engine: auto (default), marker, mineru, docling, "
+                            "PDF engine: auto (default), marker, got-ocr, mineru, docling, "
                             "pymupdf, pdfplumber, llamaparse, mathpix, mineru-cloud, doc2x."
                         ),
                         "default": "auto",
@@ -112,7 +113,7 @@ TOOLS = [
                         "type": "string",
                         "enum": SUPPORTED_ENGINES,
                         "description": (
-                            "PDF engine: auto (default), marker, mineru, docling, "
+                            "PDF engine: auto (default), marker, got-ocr, mineru, docling, "
                             "pymupdf, pdfplumber, llamaparse, mathpix, mineru-cloud, doc2x."
                         ),
                         "default": "auto",

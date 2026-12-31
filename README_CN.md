@@ -8,7 +8,7 @@ NuoYi（挪移）使用 [marker-pdf](https://github.com/VikParuchuri/marker) 实
 
 ## 功能特点
 
-- **9 种 PDF 引擎**：marker、mineru、docling、pymupdf、pdfplumber、llamaparse、mathpix、mineru-cloud、doc2x
+- **10 种 PDF 引擎**：marker、got-ocr、mineru、docling、pymupdf、pdfplumber、llamaparse、mathpix、mineru-cloud、doc2x
 - **PDF 转 Markdown**：多种引擎选择，支持高质量转换
 - **DOCX 转 Markdown**：原生支持 Microsoft Word 文档
 - **自动选择 GPU/CPU**：自动检测可用显存，显存不足时自动切换到 CPU
@@ -34,6 +34,14 @@ pip install nuoyi
 ```bash
 pip install nuoyi[gui]
 ```
+
+### 安装 GOT-OCR 2.0 可选引擎
+
+```bash
+pip install "nuoyi[got-ocr]"
+```
+
+首次使用时会从 Hugging Face 下载约 1.1GB 的模型权重。GOT-OCR 是视觉 OCR 引擎，不会参与自动引擎选择，也不替代 Marker 的完整版面分析流程。
 
 ### 安装 NVIDIA CUDA 支持（GPU 用户重要）
 
@@ -137,13 +145,14 @@ NuoYi 会自动配置 ROCm 环境变量（`HSA_ENABLE_SDMA=0`、`TORCH_ROCM_AOTR
 
 ## PDF 引擎
 
-NuoYi 支持 9 种 PDF 转换引擎：
+NuoYi 支持 10 种 PDF 转换引擎：
 
 ### 本地引擎（免费，离线）
 
 | 引擎 | 安装 | GPU | OCR | 模型大小 | 适用场景 |
 |------|------|-----|-----|---------|----------|
 | **marker** | `pip install marker-pdf` | 推荐 | 是 | ~3GB | 最佳质量 |
+| **got-ocr** | `pip install "nuoyi[got-ocr]"` | 可选 | 是 | ~1.1GB | Transformers 视觉 OCR |
 | **mineru** | `pip install magic-pdf[full]` | 可选 | 是 | ~1.5GB | 中文文档 |
 | **docling** | `pip install docling` | 可选 | 是 | ~1.5GB | 均衡质量 |
 | **pymupdf** | `pip install pymupdf4llm` | 否 | 否 | 无 | 最快，数字版 PDF |
@@ -166,6 +175,7 @@ nuoyi paper.pdf
 
 # 指定引擎
 nuoyi paper.pdf --engine mineru       # 适合中文
+nuoyi paper.pdf --engine got-ocr      # GOT-OCR 2.0 视觉 OCR
 nuoyi paper.pdf --engine docling     # 均衡质量
 nuoyi paper.pdf --engine pymupdf     # 最快，无需 GPU
 nuoyi paper.pdf --engine doc2x       # 云端，公式最佳

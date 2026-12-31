@@ -102,6 +102,9 @@ pymupdf = [
 pdfplumber = [
     "pdfplumber>=0.10.0",
 ]
+got-ocr = [
+    "transformers>=4.49.0",
+]
 
 # All local engines
 engines = [
@@ -109,6 +112,7 @@ engines = [
     "docling>=1.0.0",
     "pymupdf4llm>=0.0.17",
     "pdfplumber>=0.10.0",
+    "transformers>=4.49.0",
 ]
 
 # Everything (local engines)

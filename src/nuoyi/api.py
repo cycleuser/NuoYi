@@ -73,6 +73,13 @@ def _get_cached_converter(
                 low_vram=low_vram,
                 allow_fallback=allow_fallback,
             )
+        elif converter_type == "got-ocr":
+            from .converter import GOTOCRConverter
+
+            _converter_cache[cache_key] = GOTOCRConverter(
+                page_range=page_range,
+                device=device,
+            )
         elif converter_type == "docx":
             from .converter import DocxConverter
 
@@ -170,7 +177,7 @@ def convert_file(
     output_path : str, Path, or None
         Output .md file path. Defaults to input stem + .md.
     engine : str
-        PDF engine: auto, marker, mineru, docling, pymupdf, pdfplumber,
+        PDF engine: auto, marker, got-ocr, mineru, docling, pymupdf, pdfplumber,
         llamaparse, mathpix, mineru-cloud, doc2x.
     force_ocr : bool
         Force OCR even for digital PDFs.
@@ -179,7 +186,7 @@ def convert_file(
     langs : str
         Comma-separated language codes.
     device : str
-        Compute device: auto, cuda, rocm, mps, mlx, or cpu.
+        Compute device. GOT-OCR supports auto, cpu, cuda, rocm, or mps.
     low_vram : bool
         Enable low VRAM mode.
     use_cache : bool
@@ -264,15 +271,31 @@ def convert_file(
                         chunk_md, chunk_images = converter.convert_file(split_file)
                         results.append((chunk_md, chunk_images))
                     content, images = aggregate_markdown(results)
-            elif selected_engine in ("mineru", "docling", "pymupdf", "pdfplumber"):
-                converter = get_converter(
-                    engine=selected_engine,
-                    force_ocr=force_ocr,
-                    page_range=page_range,
-                    langs=langs,
-                    device=device,
-                    low_vram=low_vram,
-                )
+            elif selected_engine in (
+                "mineru",
+                "docling",
+                "pymupdf",
+                "pdfplumber",
+                "got-ocr",
+            ):
+                if selected_engine == "got-ocr" and use_cache:
+                    converter = _get_cached_converter(
+                        "got-ocr",
+                        force_ocr=force_ocr,
+                        page_range=page_range,
+                        langs=langs,
+                        device=device,
+                        low_vram=low_vram,
+                    )
+                else:
+                    converter = get_converter(
+                        engine=selected_engine,
+                        force_ocr=force_ocr,
+                        page_range=page_range,
+                        langs=langs,
+                        device=device,
+                        low_vram=low_vram,
+                    )
                 content, images = converter.convert_file(str(input_path))
             else:
                 if use_cache:

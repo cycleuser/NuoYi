@@ -8,7 +8,7 @@ NuoYi uses [marker-pdf](https://github.com/VikParuchuri/marker) for high-quality
 
 ## Features
 
-- **9 PDF Engines**: marker, mineru, docling, pymupdf, pdfplumber, llamaparse, mathpix, mineru-cloud, doc2x
+- **10 PDF Engines**: marker, got-ocr, mineru, docling, pymupdf, pdfplumber, llamaparse, mathpix, mineru-cloud, doc2x
 - **PDF to Markdown**: High-quality conversion with multiple engine options
 - **DOCX to Markdown**: Native support for Microsoft Word documents
 - **Automatic GPU/CPU Selection**: Detects available VRAM and falls back to CPU if needed
@@ -34,6 +34,16 @@ pip install nuoyi
 ```bash
 pip install nuoyi[gui]
 ```
+
+### With GOT-OCR 2.0
+
+```bash
+pip install "nuoyi[got-ocr]"
+```
+
+GOT-OCR weights are downloaded from Hugging Face on first use (~1.1GB). This is an
+optional visual OCR engine; it is not selected automatically and does not replace
+Marker's full layout-analysis pipeline.
 
 ### With NVIDIA CUDA support (IMPORTANT for GPU users)
 
@@ -137,13 +147,14 @@ For detailed troubleshooting, see [AMD_ROCM_SETUP.md](AMD_ROCM_SETUP.md).
 
 ## PDF Engines
 
-NuoYi supports 9 PDF conversion engines:
+NuoYi supports 10 PDF conversion engines:
 
 ### Local Engines (Free, Offline)
 
 | Engine | Install | GPU | OCR | Models | Best For |
 |--------|---------|-----|-----|--------|----------|
 | **marker** | `pip install marker-pdf` | Recommended | Yes | ~3GB | Best quality overall |
+| **got-ocr** | `pip install "nuoyi[got-ocr]"` | Optional | Yes | ~1.1GB | Visual OCR with Transformers |
 | **mineru** | `pip install magic-pdf[full]` | Optional | Yes | ~1.5GB | Chinese documents |
 | **docling** | `pip install docling` | Optional | Yes | ~1.5GB | Balanced quality |
 | **pymupdf** | `pip install pymupdf4llm` | No | No | None | Fastest, digital PDFs |
@@ -166,6 +177,7 @@ nuoyi paper.pdf
 
 # Use specific engine
 nuoyi paper.pdf --engine mineru       # Great for Chinese
+nuoyi paper.pdf --engine got-ocr      # GOT-OCR 2.0 visual OCR
 nuoyi paper.pdf --engine docling     # Balanced quality
 nuoyi paper.pdf --engine pymupdf     # Fastest, no GPU
 nuoyi paper.pdf --engine doc2x       # Cloud, best formulas

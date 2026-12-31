@@ -62,6 +62,7 @@ DEVICE_DESCRIPTIONS = {
 ENGINE_DESCRIPTIONS = {
     "auto": "Auto (recommended)",
     "marker": "Marker - Best quality, GPU",
+    "got-ocr": "GOT-OCR 2.0 - Visual OCR, Transformers",
     "mineru": "MinerU - Chinese docs, GPU optional",
     "docling": "Docling - Balanced, GPU optional",
     "pymupdf": "PyMuPDF - Fastest, no GPU",

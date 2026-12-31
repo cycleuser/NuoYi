@@ -5,6 +5,7 @@ PDF Conversion Engines:
 
 Local (free, offline):
 - marker: Best quality, OCR, ~3GB models, GPU recommended
+- got-ocr: GOT-OCR 2.0 visual OCR via Transformers
 - mineru: Excellent for Chinese, OCR, ~1.5GB models, GPU optional
 - docling: Balanced, OCR, ~1.5GB models, GPU optional
 - pymupdf: Fastest, no GPU, no OCR
@@ -87,10 +88,11 @@ from .api import (
 )
 from .converter import (
     Doc2xConverter,
-    DocTRConverter,
     DoclingConverter,
+    DocTRConverter,
     DocxConverter,
     EasyOCRConverter,
+    GOTOCRConverter,
     LlamaParseConverter,
     MarkerPDFConverter,
     MathpixConverter,
@@ -162,6 +164,7 @@ __all__ = [
     "DocTRConverter",
     "SuryaLiteConverter",
     "EasyOCRConverter",
+    "GOTOCRConverter",
     "DocxConverter",
     "get_converter",
     "split_pdf",
